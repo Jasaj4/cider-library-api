@@ -1,0 +1,15 @@
+# dependencies / build output
+node_modules/
+plugin/dist/
+
+# secrets — config.json holds your local Cider apptoken; use config.example.json as template
+broker/config.json
+
+# logs & OS noise
+*.log
+npm-debug.log*
+.DS_Store
+
+# editor
+.vscode/
+.idea/

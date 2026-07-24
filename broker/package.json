@@ -1,0 +1,11 @@
+{
+  "name": "cider-library-api-broker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node broker.mjs"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}

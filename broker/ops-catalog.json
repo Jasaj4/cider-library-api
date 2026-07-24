@@ -1,0 +1,120 @@
+{
+  "$description": "Cider Library API op catalog. POST /rpc {\"op\": <name>, \"args\": {...}} → {ok, result} | {ok:false, error}. All ids are strings. Track ids: catalog ids are numeric strings (e.g. \"6767580470\", type \"songs\"); library ids start with \"i.\" (type \"library-songs\"). Playlist ids start with \"p.\". Where a `raw` arg exists, raw=true returns unabridged amp-api objects instead of slim summaries.",
+  "$consistency": "Apple's library COLLECTION endpoints (playlist.list, playlist.children) are eventually consistent: writes (create/delete/setParent) take ~1-3s to appear there. Item-level reads (playlist.get, tracks.list) reflect writes immediately. After a write, either trust the write op's response, or poll the list for up to ~10s.",
+  "ops": {
+    "ping": {
+      "args": {},
+      "returns": "{pong, plugin, version}",
+      "desc": "Liveness check of the in-Cider plugin."
+    },
+    "storefront.get": {
+      "args": {},
+      "returns": "{storefront}",
+      "desc": "The account's storefront id (e.g. \"jp\"). Cached."
+    },
+    "playlist.list": {
+      "args": { "all": "bool=true (paginate to exhaustion)", "limit": "int=100", "offset": "int=0", "raw": "bool=false" },
+      "returns": "{count, playlists:[{id,type,name,description,trackCount,canEdit,isPublic,dateAdded,lastModifiedDate}]}",
+      "desc": "All library playlists (flat)."
+    },
+    "playlist.get": {
+      "args": { "id": "string (required, p.*)", "raw": "bool=false" },
+      "returns": "{playlist}",
+      "desc": "One playlist's metadata."
+    },
+    "playlist.children": {
+      "args": { "id": "string=p.playlistsroot (folder id)", "raw": "bool=false" },
+      "returns": "{count, items}",
+      "desc": "Sidebar tree view: folders + playlists directly under a folder. Default = top level."
+    },
+    "playlist.create": {
+      "args": { "name": "string (required)", "description": "string?", "tracks": "[{id,type?}|string]? added in order", "parent": "string? folder id" },
+      "returns": "{playlist, raw}",
+      "desc": "Create a playlist, optionally pre-filled with tracks (catalog ids fine — songs need not be in the library) and/or placed in a folder."
+    },
+    "playlist.update": {
+      "args": { "id": "string (required)", "name": "string?", "description": "string?" },
+      "returns": "{updated, id, attributes}",
+      "desc": "Rename / edit description. At least one attribute required."
+    },
+    "playlist.delete": {
+      "args": { "id": "string (required)" },
+      "returns": "{deleted, id}",
+      "desc": "Delete a playlist."
+    },
+    "playlist.setParent": {
+      "args": { "id": "string (required)", "parent": "string=p.playlistsroot", "type": "string=playlists | playlist-folders" },
+      "returns": "{moved, id, parent}",
+      "desc": "Move a playlist (or folder, with type=playlist-folders) into a folder. parent p.playlistsroot = move to top level."
+    },
+    "tracks.list": {
+      "args": { "playlistId": "string (required)", "all": "bool=true", "limit": "int=100", "offset": "int=0", "raw": "bool=false" },
+      "returns": "{count, tracks:[{libraryId,catalogId,type,name,artistName,albumName,durationInMillis}]}",
+      "desc": "Tracks in a playlist. Empty playlists return count 0."
+    },
+    "tracks.add": {
+      "args": { "playlistId": "string (required)", "tracks": "[{id,type?}|string] (required)" },
+      "returns": "{added, tracks}",
+      "desc": "Append tracks. Catalog song ids work even if the song is not in the library. Type inferred: \"i.*\"→library-songs, numeric→songs."
+    },
+    "tracks.remove": {
+      "args": { "playlistId": "string (required)", "ids": "[string] (required; catalog or library ids)" },
+      "returns": "{removed, libraryIds, notFound}",
+      "desc": "Remove tracks. Catalog ids are resolved to library ids via the playlist's contents automatically."
+    },
+    "folder.create": {
+      "args": { "name": "string (required)", "parent": "string? folder id" },
+      "returns": "{folder, raw}",
+      "desc": "Create a playlist folder."
+    },
+    "folder.delete": {
+      "args": { "id": "string (required)" },
+      "returns": "{deleted, id}",
+      "desc": "Delete a playlist folder."
+    },
+    "library.songs": {
+      "args": { "all": "bool=false (big!)", "limit": "int=100", "offset": "int=0", "raw": "bool=false" },
+      "returns": "{count, songs}",
+      "desc": "Library songs view (paginated)."
+    },
+    "library.albums": {
+      "args": { "all": "bool=false", "limit": "int=100", "offset": "int=0", "raw": "bool=false" },
+      "returns": "{count, albums}",
+      "desc": "Library albums view."
+    },
+    "library.artists": {
+      "args": { "all": "bool=false", "limit": "int=100", "offset": "int=0", "raw": "bool=false" },
+      "returns": "{count, artists}",
+      "desc": "Library artists view."
+    },
+    "search.catalog": {
+      "args": { "term": "string (required)", "types": "[string]=[\"songs\"] (songs,albums,artists,playlists,music-videos)", "limit": "int=10", "offset": "int=0", "l": "string? language tag e.g. ja", "raw": "bool=false" },
+      "returns": "{storefront, results:{songs:[{id,type,name,artistName,albumName,...}], ...}}",
+      "desc": "Full Apple Music catalog search — including songs NOT in the library. Returned catalog ids feed tracks.add / playlist.create directly."
+    },
+    "search.suggest": {
+      "args": { "term": "string (required)", "kinds": "[string]=[\"terms\"] (terms,topResults)", "types": "[string]=[\"songs\"]", "limit": "int=10" },
+      "returns": "{storefront, results}",
+      "desc": "Search suggestions / typeahead."
+    },
+    "search.library": {
+      "args": { "term": "string (required)", "types": "[string]=[\"library-songs\"] (library-songs,library-albums,library-artists,library-playlists)", "limit": "int=10", "offset": "int=0", "raw": "bool=false" },
+      "returns": "{results}",
+      "desc": "Search within the user's library."
+    },
+    "amapi.get": {
+      "args": { "path": "string (required, must start with /v1/)", "params": "object?" },
+      "returns": "raw amp-api body",
+      "desc": "Read-only escape hatch: any amp-api GET with the user's auth (catalog lookups, charts, recommendations, ...)."
+    }
+  },
+  "proxy": {
+    "desc": "Anything under /cider/v1/* or /cider/v2/* is proxied to Cider's own REST API (http://127.0.0.1:10767/api/v1|v2/*) with the apptoken injected — playback control, queue, now-playing, etc. live there.",
+    "examples": [
+      "GET  /cider/v1/playback/now-playing",
+      "POST /cider/v1/playback/playpause",
+      "POST /cider/v1/playback/play-item   {\"type\":\"songs\",\"id\":\"6767580470\"}",
+      "GET  /cider/v2/library/playlists"
+    ]
+  }
+}
